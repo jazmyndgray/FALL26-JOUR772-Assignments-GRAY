@@ -1,0 +1,131 @@
+---
+title: "Data Analysis Project"
+author: Jazmyn Gray, Kenzie Nguyen, Bailey, Gabriel
+date: "2026"
+output:
+  html_document:
+    theme: cerulean
+    highlight: pygments
+    toc: true
+    toc_float:
+      collapsed: true
+      smooth_scroll: false
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+
+In this notebook, we are analyzing the Bureau of Transportation Statistics' airline [on-time data.](https://www.transtats.bts.gov/ontime/)
+
+## Load libraries
+
+Loading required libraries for this analysis.
+
+```{r echo=FALSE, message=FALSE}
+  options(scipen=999)
+  library(tidyverse)
+  library(janitor)
+  library(dplyr)
+
+```
+
+## Load and Cleaning Data
+
+In this section, describe the source of the data, write a basic data dictionary for data you are working with, and discuss any caveats or issues you discovered working with this data. 
+
+```{r}
+# Load required data
+airline_reporting <- read_csv("~/Desktop/JOUR/GitHub/FALL26-JOUR772-Assignments-GRAY/major_assignments/data_analysis_project/data/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2026_9/On_Time_Reporting_Carrier_On_Time_Performance_(1987_present)_2026_9.csv", guess_max = 550000) |> clean_names() 
+
+airline_reporting <- airline_reporting |>
+  select(year:div3tail_num)
+
+glimpse(airline_reporting)
+
+
+# Clean required data and prepare for analysis if needed. 
+
+  
+
+```
+Deliverable 2 Answers: When we loaded in our data, R Studio warned that there were unexpected values in our dataset. However, we solved this by using the guess max function to ascertain that R was reading all of the values before determining the column type. Our dataset has 93 columns displaying 570,266 observations. We selected all columns with valuable observations and excluded empty columns. Based on this data, we should be able to answer all of our questions. 
+
+## Sentences to Engineer
+In this notebook, we are reverse engineering five sentences from the story.
+
+### Sentence 1
+
+* **Sentence text**: Among the three Maryland airports, which ones have the most delays/on-times?
+* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+
+```{r}
+# Put code to reverse engineer sentence here
+
+airline_reporting |> 
+  filter(origin %in% c("DCA", "BWI", "IAD")) |> 
+  mutate(delay = case_when(
+    dep_delay_minutes > 0 ~ "DELAYED",
+    arr_delay_minutes > 0 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |>
+  group_by(origin, delay) |>
+  summarize(count = n()) 
+
+# Display results of code below this codeblock
+
+```
+
+### Sentence 2
+
+* **Sentence text**: Among the three Maryland airports, which ones have the most delays/on-times? 
+* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+
+```{r}
+# Put code to reverse engineer sentence here
+
+
+
+# Display results of code below this codeblock
+
+```
+
+### Sentence 3
+
+* **Sentence text**: [Paste in sentence to engineer here]
+* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+
+```{r}
+# Put code to reverse engineer sentence here
+
+# Display results of code below this codeblock
+
+```
+
+### Sentence 4
+
+* **Sentence text**: [Paste in sentence to engineer here]
+* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+
+```{r}
+# Put code to reverse engineer sentence here
+
+# Display results of code below this codeblock
+
+```
+
+### Sentence 5
+
+* **Sentence text**: [Paste in sentence to engineer here]
+* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+
+```{r}
+# Put code to reverse engineer sentence here
+
+# Display results of code below this codeblock
+
+```
+
+-30-

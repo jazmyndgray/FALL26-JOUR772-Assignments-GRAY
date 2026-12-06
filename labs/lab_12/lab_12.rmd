@@ -1,0 +1,118 @@
+---
+title: "lab_12"
+author: "Derek Willis"
+date: "2025-01-16"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## You will need
+
+-   tidytext and our usual libraries
+
+## Load libraries and establish settings
+
+**Task** Create a codeblock and load appropriate packages and settings for this lab.
+
+```{r}
+library(tidyverse)
+library(tidytext)
+library(janitor)
+library(lubridate)
+library(rvest)
+install.packages("readr")
+library(readr)
+```
+
+## Questions
+
+**Q1.** You've been assigned to report a story about the leading reasons that Maryland attorneys get sanctioned by the state for misconduct. The state [publishes lists of sanctions](https://www.courts.state.md.us/attygrievance/sanctions) that contain a short text description about the situation. Load the CSV file in the data folder containing records from fiscal year 2011 onwards. Make a list of unique words from the text column, then following the example in the pre_lab, remove common "stop words" from that list and create a list of the top 10 words containing the percentage of occurrences each word represents. What's the leading word in that answer and, broadly, what do you think the top 10 words describe?
+
+**A1.** Failing is the number one word. Broadly, these words cover the myriad of ways attorneys can break client trust and fail to meet expectations. Top concerns surround funding, consent, and general conduct.
+
+```{r}
+
+attorney_misconduct <- read_csv("~/Desktop/JOUR/GitHub/FALL26-JOUR772-Assignments-GRAY/labs/lab_12/data/md_attorney_sanctions.csv") |> clean_names()
+
+problems(attorney_misconduct)
+
+attorney_misconduct |> 
+  filter(is.na(text) | str_detect(name, " - "))
+
+names_with_issues <-  attorney_misconduct |> filter(is.na(text) | str_detect(name, " - ")) |> mutate(text = name)
+
+attorney_misconduct_kinda_fixed <- bind_rows(attorney_misconduct, names_with_issues) |> select(text)
+
+attorney_misconduct_kinda_fixed <- na.omit(attorney_misconduct_kinda_fixed)
+  
+
+unique_words <- attorney_misconduct_kinda_fixed |> select(text) |>
+  unnest_tokens(word, text)
+
+
+data("stop_words")
+
+stop_words <- stop_words |>
+  add_row(word = "respondent") |> 
+  add_row(word = "board") |> 
+  add_row(word = "panel") |>
+  add_row(word = "dr") |>
+  add_row(word = "maryland") |>
+  add_row(word = 'practice') |> 
+  add_row(word = '1') |> 
+  add_row(word = '2') |>
+  add_row(word = '3') |>
+  add_row(word = '14')
+
+unique_words |>
+  anti_join(stop_words) |>
+  group_by(word) |>
+  tally(sort=TRUE) |>
+  mutate(percent = (n/sum(n))*100) |>
+  top_n(10)
+
+```
+
+**Q2.** Let's move beyond single words to phrases. Make a list of the top 10 three-word phrases, called trigrams, based on the example from the pre_lab (you'll need to modify the example code to do this). What's the top trigram and how often does it appear? What does that phrase mean in legal terms?
+
+**A2.** The trigram "attorney trust account" appeared 394 times. According to my husband, and the Maryland Court System, this type of account is maintained by an attorney for the receipt of client funds. 
+
+```{r}
+attorney_misconduct_kinda_fixed|>
+  unnest_tokens(trigram, text, token = "ngrams", n = 3) |>
+  separate(trigram, c("word1", "word2", "word3"), sep = " ") |>
+  #filter if this list of things is not in the stop words
+  filter(!word1 %in% stop_words$word) |>
+  filter(!word2 %in% stop_words$word) |>
+  filter(!word3 %in% stop_words$word) |>
+  mutate(trigram = paste(word1, word2, word3, sep=" ")) |>
+  group_by(trigram) |>
+  tally(sort=TRUE) |>
+  mutate(percent = (n/sum(n))*100) |>
+  top_n(10)
+```
+
+
+**Q3.** Let's drop back down to more traditional text analysis - take the top trigram from Q2 and write code to see how many times it occurs in the text column in each fiscal year. What do you think the answer produced by your code suggests? What else could you do to try and clarify the most important reasons attorneys get sanctioned?
+
+**A3.** It looks like the greatest number of attorney trust account sanctions happened in 2021—right after the COVID-19 pandemic took over. To learn more, we could take a look at the context from that time. How were attorneys impacted by the pandemic? We could also filter out this trigram and/or search for other common terms to find top issues.
+
+```{r}
+
+names_with_issues <-  attorney_misconduct |> filter(is.na(text) | str_detect(name, " - ")) |> mutate(text = name)  
+
+attorney_misconduct_year <- bind_rows(attorney_misconduct, names_with_issues) |> select(text,fiscal_year)
+
+attorney_misconduct_year <- na.omit(attorney_misconduct_year)
+
+attorney_misconduct_year |>
+  filter(str_detect(text, "attorney trust account")) |>
+  group_by(fiscal_year) |>
+  summarize(count = n()) |>
+  arrange(desc(count))
+```
+
+
