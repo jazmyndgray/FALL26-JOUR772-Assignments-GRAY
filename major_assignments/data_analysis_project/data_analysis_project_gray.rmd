@@ -20,6 +20,8 @@ knitr::opts_chunk$set(echo = TRUE)
 
 In this notebook, we are analyzing the Bureau of Transportation Statistics' airline [on-time data.](https://www.transtats.bts.gov/ontime/)
 
+Among the three DMV airports, which ones have the most delays/on-times? This is newsworthy because people are traveling, so they're going to want to know what are the best airports in the Maryland-DC area to travel through. What airlines have the highest rates for late or delayed flights? This is newsworthy because people are going to want to know what are the best airlines to book their flights through for an efficient trip. Has the number of delays been increasing over the last 20 years? Is there a specific airline that stands out? This is newsworthy because of the nationwide stoppage recently, which made it apparent that the FAA technology is aging and aging badly. So, we want to see if the data reflects that. What are the top five states with late flights? Are they condensed to a specific region? This is newsworthy because it'd be interesting to know if there are any states that really stand out and if there are any state specific reasons (infrastructure, funding, amount of airports available) for delays. What times of the day are the busiest (morning, afternoon, evening or night)? This is newsworthy because people are going to want to know what are the best times to book their flights for an efficient trip.
+
 ## Load libraries
 
 Loading required libraries for this analysis.
@@ -34,7 +36,7 @@ Loading required libraries for this analysis.
 
 ## Load and Cleaning Data
 
-In this section, describe the source of the data, write a basic data dictionary for data you are working with, and discuss any caveats or issues you discovered working with this data. 
+In this section, describe the source of the data, write a basic data dictionary for data you are working with, and discuss any caveats or issues you discovered working with this data.
 
 ```{r}
 # Load required data
@@ -51,28 +53,37 @@ glimpse(airline_reporting)
   
 
 ```
-Deliverable 2 Answers: When we loaded in our data, R Studio warned that there were unexpected values in our dataset. However, we solved this by using the guess max function to ascertain that R was reading all of the values before determining the column type. Our dataset has 93 columns displaying 570,266 observations. We selected all columns with valuable observations and excluded empty columns. Based on this data, we should be able to answer all of our questions. 
+
+Deliverable 2 Answers: When we loaded in our data, R Studio warned that there were unexpected values in our dataset. However, we solved this by using the guess max function to ascertain that R was reading all of the values before determining the column type. Our dataset has 93 columns displaying 570,266 observations. We selected all columns with valuable observations and excluded empty columns. Based on this data, we should be able to answer all of our questions.
 
 ## Sentences to Engineer
+
 In this notebook, we are reverse engineering five sentences from the story.
 
 ### Sentence 1
 
-* **Sentence text**: Among the three Maryland airports, which ones have the most delays/on-times?
-* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+- **Sentence text**: Among the three DMV airports, which ones have the most delays/on-times?
+- **Analysis summary**: [Write up two to three sentences describing the results of your analysis. Were you able to confirm the finding? If not, why not?]
 
 ```{r}
 # Put code to reverse engineer sentence here
 
-airline_reporting |> 
+airline_reporting_dmv <- airline_reporting |> 
   filter(origin %in% c("DCA", "BWI", "IAD")) |> 
   mutate(delay = case_when(
-    dep_delay_minutes > 0 ~ "DELAYED",
-    arr_delay_minutes > 0 ~ "DELAYED",
+    dep_del15 > 0 ~ "DELAYED",
+    arr_del15 > 15 ~ "DELAYED",
     .default = "ON TIME"
   )) |>
   group_by(origin, delay) |>
+  filter(delay == "DELAYED") |>
+  summarize(delay_count = n()) 
+
+total_dmv <- airline_reporting |> 
+  group_by(origin) |>
   summarize(count = n()) 
+
+airline_delay_question_1 <- airline_reporting_dmv |> left_join(total_dmv, join_by (origin)) |> mutate(pct_delay = (delay_count/count) *100)
 
 # Display results of code below this codeblock
 
@@ -80,13 +91,27 @@ airline_reporting |>
 
 ### Sentence 2
 
-* **Sentence text**: Among the three Maryland airports, which ones have the most delays/on-times? 
-* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+- **Sentence text**: Among the three Maryland airports, which ones have the most delays/on-times?
+- **Analysis summary**: [Write up two to three sentences describing the results of your analysis. Were you able to confirm the finding? If not, why not?]
 
 ```{r}
 # Put code to reverse engineer sentence here
 
+airline_reporting_delays <- airline_reporting |> 
+  mutate(delay = case_when(
+    dep_del15 > 0 ~ "DELAYED",
+    arr_del15 > 15 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |> 
+  group_by(reporting_airline, delay) |>
+  filter(delay == "DELAYED") |>
+  summarize(delay_count = n())
 
+total_airlines <- airline_reporting |> 
+  group_by(reporting_airline) |>
+  summarize(count = n()) 
+
+airline_delay_question_2 <- airline_reporting_delays|> left_join(total_airlines, join_by (reporting_airline)) |> mutate(pct_delay = (delay_count/count) *100)
 
 # Display results of code below this codeblock
 
@@ -94,11 +119,107 @@ airline_reporting |>
 
 ### Sentence 3
 
-* **Sentence text**: [Paste in sentence to engineer here]
-* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+- **Sentence text**: What is the number one cause for delays out of the three DMV airports?
+- **Analysis summary**: We found that National Air System delays were most common at IAD, representing 55% of delays greater than 15 minutes, while late aircrafts were the most common delay at DCA and BWI. Our coding demonstrates how we got these numbers by creating separate dataframes for each reason a flight could be delayed more than 15 minutes. The separate dataframes were needed because some delays were associated with multiple causes, and we wanted to account for each type individually. That data was then joined with a dataframe representing total delays by origin. This allowed us to figure out what percent of total DMV-based airport delays were caused by each delay reason.
 
 ```{r}
 # Put code to reverse engineer sentence here
+
+weather_reporting <- airline_reporting |> 
+  filter(origin %in% c("DCA", "BWI", "IAD")) |> 
+  mutate(delay = case_when(
+    arr_del15 > 0 ~ "DELAYED",
+    dep_del15 > 0 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |> 
+  filter(delay == "DELAYED") |>
+  filter(weather_delay > 0) |>
+   group_by(origin) |>
+  summarize(count_weather=n()) |>
+  arrange(desc(count_weather))
+
+
+
+nas_reporting <- airline_reporting |> 
+  filter(origin %in% c("DCA", "BWI", "IAD")) |> 
+  mutate(delay = case_when(
+    arr_del15 > 0 ~ "DELAYED",
+    dep_del15 > 0 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |> 
+  filter(delay == "DELAYED") |>
+  filter(nas_delay > 0) |>
+   group_by(origin) |>
+  summarize(count_nas=n()) |>
+  arrange(desc(count_nas)) 
+
+
+security_reporting <- airline_reporting |> 
+  filter(origin %in% c("DCA", "BWI", "IAD")) |> 
+  mutate(delay = case_when(
+    arr_del15 > 0 ~ "DELAYED",
+    dep_del15 > 0 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |> 
+  filter(delay == "DELAYED") |>
+  filter(security_delay > 0) |>
+   group_by(origin) |>
+  summarize(count_security=n()) |>
+  arrange(desc(count_security)) 
+
+
+late_aircraft_reporting <- airline_reporting |> 
+  filter(origin %in% c("DCA", "BWI", "IAD")) |> 
+  mutate(delay = case_when(
+    arr_del15 > 0 ~ "DELAYED",
+    dep_del15 > 0 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |> 
+  filter(delay == "DELAYED") |>
+  filter(late_aircraft_delay > 0) |>
+   group_by(origin) |>
+  summarize(count_late_aircraft=n()) |>
+  arrange(desc(count_late_aircraft))
+
+carrier_reporting <- airline_reporting |> 
+  filter(origin %in% c("DCA", "BWI", "IAD")) |> 
+  mutate(delay = case_when(
+    arr_del15 > 0 ~ "DELAYED",
+    dep_del15 > 0 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |> 
+  filter(delay == "DELAYED") |>
+  filter(carrier_delay > 0) |>
+   group_by(origin) |>
+  summarize(count_carrier=n()) |>
+  arrange(desc(count_carrier))
+
+
+total_dmv <- airline_reporting |> 
+  filter(origin %in% c("DCA", "BWI", "IAD")) |> 
+  mutate(delay = case_when(
+    arr_del15 > 0 ~ "DELAYED",
+    dep_del15 > 0 ~ "DELAYED",
+    .default = "ON TIME"
+  )) |> 
+  filter(delay == "DELAYED") |>
+  group_by(origin) |>
+  summarize(actual_count = n()) 
+
+delay_reasons_dmv <- total_dmv |> left_join(carrier_reporting, join_by(origin)) |> left_join(late_aircraft_reporting, join_by (origin)) |> left_join(security_reporting, join_by(origin)) |> left_join(nas_reporting, join_by(origin)) |> left_join(weather_reporting, join_by(origin)) |>
+  mutate(
+   pct_carrier = count_carrier / actual_count *100,
+   pct_late_aircraft = count_late_aircraft / actual_count *100,
+   pct_security  = count_security / actual_count *100,
+   pct_nas = count_nas / actual_count *100,
+   pct_weather = count_weather / actual_count *100
+)
+
+
+
+
+  
+
 
 # Display results of code below this codeblock
 
@@ -106,8 +227,8 @@ airline_reporting |>
 
 ### Sentence 4
 
-* **Sentence text**: [Paste in sentence to engineer here]
-* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+- **Sentence text**: [Paste in sentence to engineer here]
+- **Analysis summary**: [Write up two to three sentences describing the results of your analysis. Were you able to confirm the finding? If not, why not?]
 
 ```{r}
 # Put code to reverse engineer sentence here
@@ -118,8 +239,8 @@ airline_reporting |>
 
 ### Sentence 5
 
-* **Sentence text**: [Paste in sentence to engineer here]
-* **Analysis summary**: [Write up two to three sentences describing the results of your analysis.  Were you able to confirm the finding? If not, why not?]
+- **Sentence text**: [Paste in sentence to engineer here]
+- **Analysis summary**: [Write up two to three sentences describing the results of your analysis. Were you able to confirm the finding? If not, why not?]
 
 ```{r}
 # Put code to reverse engineer sentence here
